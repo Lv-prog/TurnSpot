@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
+import ImportForm from '../components/submit/ImportForm.vue'
+import ArticleForm from '../components/submit/ArticleForm.vue'
+import CardPreview from '../components/submit/CardPreview.vue'
+import { HOME_HREF, type NewKind } from '../composables/useRoute'
+import { useSubmissions } from '../composables/useSubmissions'
+import { useI18n } from '../i18n'
+import { parseRepoUrl } from '../utils/github'
+import { readStorage, writeStorage } from '../utils/storage'
+import type { Project, Submission, SubmissionKind } from '../types'
+import '../styles/markdown.css'
+import '../styles/submit.css'
+
+/** project：投稿项目（GitHub 导入 / 手动编辑）；article：撰写独立文章 */
+const props = defineProps<{ kind: NewKind }>()
+
+const { t, formatRelative } = useI18n()
+const { submissions, remove } = useSubmissions()
+
+// 各页只列出对应类型的投稿
+const mine = computed(() =>
+  submissions.value.filter((s) => (props.kind === 'article' ? s.kind === 'post' : s.kind !== 'post')),
+)
+
+const mode = ref<SubmissionKind>(readStorage<SubmissionKind>('ts:submit-mode', 'repo') === 'article' ? 'article' : 'repo')
+watch(mode, (m) => writeStorage('ts:submit-mode', m))
+
+// ---------- 提交结果 ----------
+const done = ref<{ submission: Submission; preview: Project } | null>(null)
+const mineEl = ref<HTMLElement | null>(null)
+const doneEl = ref<HTMLElement | null>(null)
+
+function onSubmitted(submission: Submission, preview: Project) {
+  done.value = { submission, preview }
+  window.scrollTo({ top: 0 })
+  nextTick(() => doneEl.value?.focus())
+}
+
+function another() {
+  done.value = null
+  window.scrollTo({ top: 0 })
+}
+
+function viewMine() {
+  mineEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function withdraw(s: Submission) {
+  if (window.confirm(t('subWithdrawConfirm'))) remove(s.id)
+}
+
+function submissionLabel(s: Submission) {
+  const repo = s.url && parseRepoUrl(s.url)
+  return repo ? `${repo.owner}/${repo.repo}` : `${s.owner}/${s.name}`
+}
+
+const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSourceRepo' | 'subSourceArticle' }[] = [
+  { id: 'repo', icon: 'repo', label: 'subSourceRepo' },
+  { id: 'article', icon: 'file-text', label: 'subSourceArticle' },
+]
+</script>
+
+<template>
+  <div class="submit-page">
+    <h1 class="sr-only">{{ kind === 'article' ? t('newArticle') : t('newProject') }}</h1>
+
+    <!-- 提交完成 -->
+    <section v-if="done" ref="doneEl" class="submit-done" tabindex="-1" aria-live="polite">
+      <div class="flash flash-success">
+        <AppIcon name="check-circle" />
+        <div>
+          <strong>{{ t('subDoneTitle', { title: done.submission.title }) }}</strong>
+          <p>{{ t('subDoneBody') }}</p>
+        </div>
+      </div>
+      <CardPreview :project="done.preview" bare />
+      <div class="submit-done-actions">
+        <a :href="HOME_HREF" class="btn">{{ t('subBackHome') }}</a>
+        <button type="button" class="btn" @click="viewMine">{{ t('subViewMine') }}</button>
+        <button type="button" class="btn btn-primary" @click="another">{{ t('subAnother') }}</button>
+      </div>
+    </section>
+
+    <template v-else>
+      <ArticleForm v-if="kind === 'article'" standalone @submitted="onSubmitted" />
+
+      <template v-else>
+      <fieldset class="source-picker" :class="{ 'is-repo': mode === 'repo' }">
+        <legend class="sr-only">{{ t('subSource') }}</legend>
+        <label v-for="s in SOURCES" :key="s.id" class="source-option" :class="{ 'is-checked': mode === s.id }">
+          <input v-model="mode" type="radio" name="sub-source" :value="s.id" />
+          <AppIcon :name="s.icon" class="source-icon" />
+          <strong>{{ t(s.label) }}</strong>
+        </label>
+      </fieldset>
+
+      <ImportForm v-if="mode === 'repo'" @submitted="onSubmitted" />
+      <ArticleForm v-else @submitted="onSubmitted" />
+      </template>
+    </template>
+
+    <!-- 我的投稿 -->
+    <section v-if="mine.length" ref="mineEl" class="my-submissions" aria-labelledby="my-sub-title">
+      <h2 id="my-sub-title" class="my-submissions-title">
+        {{ t('subMine') }} <span class="count-pill mono">{{ mine.length }}</span>
+      </h2>
+      <TransitionGroup tag="ul" name="list" class="box sub-list">
+        <li v-for="s in mine" :key="s.id" class="sub-row">
+          <AppIcon :name="s.kind === 'post' ? 'file-text' : 'repo'" class="muted sub-row-icon" />
+          <div class="sub-row-main">
+            <div class="sub-row-title">
+              <strong>{{ s.title }}</strong>
+              <span class="label label-attention">{{ t('subPending') }}</span>
+            </div>
+            <div class="sub-row-meta">
+              <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer" class="mono">{{ submissionLabel(s) }}</a>
+              <span v-else class="mono">{{ s.owner }}/{{ s.name }}</span>
+              <span>{{ s.category }}</span>
+              <time :datetime="s.createdAt" :title="new Date(s.createdAt).toLocaleString()">{{ formatRelative(s.createdAt) }}</time>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-danger-outline" @click="withdraw(s)">{{ t('subWithdraw') }}</button>
+        </li>
+      </TransitionGroup>
+    </section>
+  </div>
+</template>

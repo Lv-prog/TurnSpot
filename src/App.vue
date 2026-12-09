@@ -1,0 +1,224 @@
+<script setup lang="ts">
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import IconSprite from './components/IconSprite.vue'
+import AppIcon from './components/AppIcon.vue'
+import AppHeader from './components/AppHeader.vue'
+import SidebarFilter from './components/SidebarFilter.vue'
+import DateRangeBar from './components/DateRangeBar.vue'
+import ProjectCard from './components/ProjectCard.vue'
+import SearchDialog from './components/SearchDialog.vue'
+import { PROJECTS } from './data/projects'
+import { ALL_TAG } from './data/tags'
+import { useI18n } from './i18n'
+import { useTagPrefs } from './composables/useTagPrefs'
+import { daysAgoStr } from './utils/date'
+import { filterByQuery } from './utils/search'
+import { HOME_HREF, useRoute } from './composables/useRoute'
+import { useStars } from './composables/useStars'
+import type { Project, RankKey } from './types'
+
+// 页面懒加载
+const ArticlePage = defineAsyncComponent(() => import('./views/ArticlePage.vue'))
+const SubmitPage  = defineAsyncComponent(() => import('./views/SubmitPage.vue'))
+
+const { t } = useI18n()
+const { route, navigate } = useRoute()
+const { tags, move, toggle, reset: resetTags } = useTagPrefs()
+
+// ---------- 筛选状态（日期默认今天 → 今天） ----------
+const label = ref(ALL_TAG)
+const rank = ref<RankKey | null>(null)
+const query = ref('')
+const startDate = ref(daysAgoStr(0))
+const endDate = ref(daysAgoStr(0))
+
+// 被隐藏的标签若正处于选中状态，回退到 All Projects
+watch(tags, (list) => {
+  if (!list.some((tag) => tag.enabled && tag.id === label.value)) label.value = ALL_TAG
+}, { deep: true })
+
+// ---------- Star（本地持久化） ----------
+const { starred, toggleStar } = useStars()
+
+// ---------- 路由：进入文章页置顶，返回首页恢复列表滚动位置 ----------
+const isHome    = computed(() => route.value.name === 'home')
+const newKind   = computed(() => (route.value.name === 'new' ? route.value.kind : null))
+const isSubmit  = computed(() => newKind.value !== null)
+const articleId = computed(() => (route.value.name === 'project' ? route.value.id : 0))
+let homeScrollY = 0
+let scrollTopOnHome = false
+watch([isHome, newKind], async ([home], [wasHome]) => {
+  if (wasHome) homeScrollY = window.scrollY
+  await nextTick()
+  window.scrollTo({ top: home ? (scrollTopOnHome ? 0 : homeScrollY) : 0 })
+  scrollTopOnHome = false
+})
+watch(articleId, (id, prev) => {
+  if (id && prev) window.scrollTo({ top: 0 })
+})
+
+/** 从文章页带着筛选条件回到列表 */
+function goHomeTop() {
+  if (isHome.value) return window.scrollTo({ top: 0, behavior: 'smooth' })
+  scrollTopOnHome = true
+  navigate(HOME_HREF)
+}
+
+watch(
+  [articleId, newKind, () => t('brandSub')],
+  ([id, kind]) => {
+    const p = id ? PROJECTS.find((x) => x.id === id) : undefined
+    document.title = p
+      ? `${p.title} · ${p.owner}/${p.name} · TurnSpot`
+      : kind
+        ? `${kind === 'article' ? t('newArticle') : t('newProject')} · TurnSpot`
+        : `TurnSpot · ${t('brandSub')}`
+  },
+  { immediate: true },
+)
+
+// ---------- 派生数据 ----------
+const inLabel = (p: Project, tag: string) => tag === ALL_TAG || p.category === tag || p.tags.includes(tag)
+
+/** 日期 + 搜索过滤后的集合（用于侧栏计数） */
+const baseFiltered = computed(() => {
+  const inRange = PROJECTS.filter((p) => {
+    const d = daysAgoStr(p.daysAgo)
+    return (!startDate.value || d >= startDate.value) && (!endDate.value || d <= endDate.value)
+  })
+  return filterByQuery(inRange, query.value)
+})
+
+const labelCounts = computed(() =>
+  Object.fromEntries(tags.value.map((tag) => [tag.id, baseFiltered.value.filter((p) => inLabel(p, tag.id)).length])),
+)
+
+const sorters: Record<RankKey, (a: Project, b: Project) => number> = {
+  week: (a, b) => b.gain.week - a.gain.week,
+  month: (a, b) => b.gain.month - a.gain.month,
+  year: (a, b) => b.gain.year - a.gain.year,
+  total: (a, b) => b.stars - a.stars,
+}
+
+const visible = computed(() => {
+  const filtered = baseFiltered.value.filter((p) => inLabel(p, label.value))
+  return rank.value ? [...filtered].sort(sorters[rank.value]) : filtered.sort(sorters.total)
+})
+
+// ---------- 交互 ----------
+function pickTag(tag: string) {
+  if (tags.value.some((x) => x.enabled && x.id === tag)) label.value = tag
+  else query.value = `tag:${tag}`
+  goHomeTop()
+}
+
+function applySearch(q: string) {
+  query.value = q
+  if (!isHome.value) goHomeTop()
+}
+
+function applyInterval(start: string, end: string) {
+  startDate.value = start
+  endDate.value = end
+}
+
+function resetFilters() {
+  label.value = ALL_TAG
+  rank.value = null
+  query.value = ''
+  startDate.value = daysAgoStr(30)
+  endDate.value = daysAgoStr(0)
+}
+
+const searchDialog = ref<InstanceType<typeof SearchDialog> | null>(null)
+const openSearch = () => searchDialog.value?.open(query.value)
+
+// `/` 或 ⌘K / Ctrl+K 打开搜索
+function onGlobalKey(e: KeyboardEvent) {
+  const el = document.activeElement as HTMLElement | null
+  const typing = !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable)
+  if ((e.key === '/' && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+    e.preventDefault()
+    openSearch()
+  }
+}
+onMounted(() => document.addEventListener('keydown', onGlobalKey))
+onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKey))
+
+const year = new Date().getFullYear()
+</script>
+
+<template>
+  <IconSprite />
+  <AppHeader :query="query" @open-search="openSearch" />
+
+  <main v-if="isSubmit" class="article-main-wrap">
+    <SubmitPage :key="newKind!" :kind="newKind!" />
+  </main>
+
+  <main v-else-if="!isHome" class="article-main-wrap">
+    <ArticlePage :key="articleId" :id="articleId" @pick-tag="pickTag" @search="applySearch" />
+  </main>
+
+  <main v-else class="layout">
+    <SidebarFilter
+      v-model:label="label"
+      v-model:rank="rank"
+      :tags="tags"
+      :counts="labelCounts"
+      :start-date="startDate"
+      :end-date="endDate"
+      @move="move"
+      @toggle="toggle"
+      @reset-tags="resetTags"
+      @select-interval="applyInterval"
+    />
+
+    <div class="content">
+      <DateRangeBar v-model:start="startDate" v-model:end="endDate" :rank-active="rank !== null" />
+
+      <div class="result-summary">
+        <span>
+          <strong>{{ t('results', { n: visible.length }) }}</strong>
+          <template v-if="rank"> · {{ t('sortedBy', { rank: t(`rank_${rank}`) }) }}</template>
+        </span>
+        <span v-if="query" class="filter-pill">
+          {{ query }}
+          <button type="button" aria-label="Clear search" @click="query = ''">×</button>
+        </span>
+        <span v-if="label !== ALL_TAG" class="filter-pill">
+          {{ label }}
+          <button type="button" aria-label="Clear label" @click="label = ALL_TAG">×</button>
+        </span>
+      </div>
+
+      <TransitionGroup tag="section" name="card" class="card-list">
+        <ProjectCard
+          v-for="(p, i) in visible"
+          :key="p.id"
+          :project="p"
+          :index="i"
+          :rank="rank ?? 'total'"
+          :starred="starred.has(p.id)"
+          :style="{ animationDelay: `${Math.min(i * 45, 225)}ms` }"
+          @toggle-star="toggleStar"
+          @pick-tag="pickTag"
+        />
+      </TransitionGroup>
+
+      <div v-if="!visible.length" class="empty-state">
+        <div class="empty-icon"><AppIcon name="inbox" /></div>
+        <p class="empty-title">{{ t('emptyTitle') }}</p>
+        <p class="empty-sub mono">{{ t('emptySub') }}</p>
+        <button type="button" class="btn" @click="resetFilters">{{ t('resetFilters') }}</button>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer" :class="{ 'is-wide': !isHome }">
+    <span>© {{ year }} TurnSpot · {{ t('brandSub') }}</span>
+    <span class="mono muted">Fair Discovery Protocol</span>
+  </footer>
+
+  <SearchDialog ref="searchDialog" :projects="PROJECTS" @apply="applySearch" />
+</template>

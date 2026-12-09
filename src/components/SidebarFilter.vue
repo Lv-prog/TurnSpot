@@ -11,6 +11,7 @@ const props = defineProps<{
   counts: Record<string, number>
   startDate: string
   endDate: string
+  today: string
 }>()
 const emit = defineEmits<{
   move: [idx: number, dir: -1 | 1]
@@ -75,6 +76,7 @@ function getThisMonday(): Date {
 const intervals = computed<{ start: string; end: string; label: string }[]>(() => {
   if (!rank.value || rank.value === 'total') return []
   const locale = getLocale()
+  const today = props.today
 
   if (rank.value === 'week') {
     const thisMonday = getThisMonday()
@@ -84,26 +86,27 @@ const intervals = computed<{ start: string; end: string; label: string }[]>(() =
       const sun = new Date(mon)
       sun.setDate(mon.getDate() + 6)
       const fmtMon = mon.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
-      const fmtSun = sun.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
-      return { start: isoDate(mon), end: isoDate(sun), label: `${fmtMon} – ${fmtSun}` }
+      const end = isoDate(sun) > today ? today : isoDate(sun)
+      const fmtSun = new Date(`${end}T00:00:00`).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
+      return { start: isoDate(mon), end, label: `${fmtMon} – ${fmtSun}` }
     })
   }
 
   if (rank.value === 'month') {
-    const today = new Date()
+    const currentDate = new Date(`${today}T00:00:00`)
     return Array.from({ length: 8 }, (_, i) => {
-      const d = new Date(today.getFullYear(), today.getMonth() - i, 1)
+      const d = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1)
       const endD = new Date(d.getFullYear(), d.getMonth() + 1, 0)
       const label = d.toLocaleDateString(locale, { year: 'numeric', month: 'long' })
-      return { start: isoDate(d), end: isoDate(endD), label }
+      return { start: isoDate(d), end: isoDate(endD) > today ? today : isoDate(endD), label }
     })
   }
 
   // year
-  const year = new Date().getFullYear()
+  const year = Number(today.slice(0, 4))
   return Array.from({ length: 5 }, (_, i) => {
     const y = year - i
-    return { start: `${y}-01-01`, end: `${y}-12-31`, label: String(y) }
+    return { start: `${y}-01-01`, end: `${y}-12-31` > today ? today : `${y}-12-31`, label: String(y) }
   })
 })
 

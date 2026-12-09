@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
+import DatePicker from './DatePicker.vue'
+import { useI18n } from '../i18n'
 import { daysAgoStr } from '../utils/date'
 
 const start = defineModel<string>('start', { required: true })
 const end = defineModel<string>('end', { required: true })
-const props = defineProps<{ rankActive?: boolean }>()
+const props = defineProps<{ rankActive?: boolean; today: string }>()
+const { lang } = useI18n()
 
 const PRESETS = [
   { days: 0, label: 'Today' },
@@ -14,35 +17,36 @@ const PRESETS = [
 ]
 
 const activeDays = computed(() => {
-  if (props.rankActive) return null
-  if (end.value !== daysAgoStr(0)) return null
-  return PRESETS.find((p) => daysAgoStr(p.days) === start.value)?.days ?? null
+  if (props.rankActive || end.value !== props.today) return null
+  return PRESETS.find((preset) => daysAgoStr(preset.days) === start.value)?.days ?? null
 })
+const locale = computed(() => lang.value === 'zh' ? 'zh-CN' : lang.value === 'ja' ? 'ja-JP' : 'en-US')
 
 function applyPreset(days: number) {
   start.value = daysAgoStr(days)
-  end.value = daysAgoStr(0)
+  end.value = props.today
+}
+
+function clampStart(value: string) {
+  start.value = end.value && end.value < props.today && value > end.value ? end.value : value
+}
+
+function clampEnd(value: string) {
+  end.value = value > props.today ? props.today : start.value && value < start.value ? start.value : value
 }
 </script>
 
 <template>
   <section class="date-bar box">
     <div class="date-bar-left">
-      <span class="date-label mono"><AppIcon name="calendar" size="sm" class="muted" />Date</span>
-      <input v-model="start" type="date" class="date-input" aria-label="Start date" :max="end || undefined" />
-      <span class="muted mono">→</span>
-      <input v-model="end" type="date" class="date-input" aria-label="End date" :min="start || undefined" />
+      <span class="date-label mono"><AppIcon name="calendar" class="muted" />Date</span>
+      <DatePicker :model-value="start" :today="today" label="Start date" :locale="locale" :max="end < today ? end : today" @update:model-value="clampStart" />
+      <span class="date-arrow muted mono" aria-hidden="true">→</span>
+      <DatePicker :model-value="end" :today="today" label="End date" :locale="locale" :min="start" @update:model-value="clampEnd" />
     </div>
     <div class="segmented" role="group">
-      <button
-        v-for="p in PRESETS"
-        :key="p.days"
-        type="button"
-        :class="{ 'is-active': activeDays === p.days }"
-        :aria-pressed="activeDays === p.days"
-        @click="applyPreset(p.days)"
-      >
-        {{ p.label }}
+      <button v-for="preset in PRESETS" :key="preset.days" type="button" :class="{ 'is-active': activeDays === preset.days }" :aria-pressed="activeDays === preset.days" @click="applyPreset(preset.days)">
+        {{ preset.label }}
       </button>
     </div>
   </section>

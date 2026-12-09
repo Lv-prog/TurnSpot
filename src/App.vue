@@ -31,6 +31,25 @@ const rank = ref<RankKey | null>(null)
 const query = ref('')
 const startDate = ref(daysAgoStr(0))
 const endDate = ref(daysAgoStr(0))
+const today = ref(daysAgoStr(0))
+let midnightTimer: number | undefined
+
+function refreshToday() {
+  window.clearTimeout(midnightTimer)
+  today.value = daysAgoStr(0)
+  const now = new Date()
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  midnightTimer = window.setTimeout(refreshToday, nextMidnight.getTime() - now.getTime() + 1000)
+}
+
+onMounted(() => {
+  refreshToday()
+  window.addEventListener('focus', refreshToday)
+})
+onBeforeUnmount(() => {
+  window.clearTimeout(midnightTimer)
+  window.removeEventListener('focus', refreshToday)
+})
 
 // 被隐藏的标签若正处于选中状态，回退到 All Projects
 watch(tags, (list) => {
@@ -118,8 +137,8 @@ function applySearch(q: string) {
 }
 
 function applyInterval(start: string, end: string) {
-  startDate.value = start
-  endDate.value = end
+  startDate.value = start > today.value ? today.value : start
+  endDate.value = end > today.value ? today.value : end
 }
 
 function resetFilters() {
@@ -168,6 +187,7 @@ const year = new Date().getFullYear()
       :counts="labelCounts"
       :start-date="startDate"
       :end-date="endDate"
+      :today="today"
       @move="move"
       @toggle="toggle"
       @reset-tags="resetTags"
@@ -175,7 +195,7 @@ const year = new Date().getFullYear()
     />
 
     <div class="content">
-      <DateRangeBar v-model:start="startDate" v-model:end="endDate" :rank-active="rank !== null" />
+      <DateRangeBar v-model:start="startDate" v-model:end="endDate" :today="today" :rank-active="rank !== null" />
 
       <div class="result-summary">
         <span>

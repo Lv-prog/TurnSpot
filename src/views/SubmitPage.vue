@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch, watchEffect } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import ImportForm from '../components/submit/ImportForm.vue'
 import ArticleForm from '../components/submit/ArticleForm.vue'
 import CardPreview from '../components/submit/CardPreview.vue'
-import { HOME_HREF, type NewKind } from '../composables/useRoute'
+import { HOME_HREF, loginHref, newHref, useRoute, type NewKind } from '../composables/useRoute'
+import { useAccount } from '../composables/useAccount'
 import { useSubmissions } from '../composables/useSubmissions'
 import { useI18n } from '../i18n'
 import { parseRepoUrl } from '../utils/github'
@@ -18,6 +19,13 @@ const props = defineProps<{ kind: NewKind }>()
 
 const { t, formatRelative } = useI18n()
 const { submissions, remove } = useSubmissions()
+const { me, ready } = useAccount()
+const { replace } = useRoute()
+
+// 投稿需要登录
+watchEffect(() => {
+  if (ready.value && !me.value) replace(loginHref(newHref(props.kind)))
+})
 
 // 各页只列出对应类型的投稿
 const mine = computed(() =>
@@ -63,7 +71,7 @@ const SOURCES: { id: SubmissionKind; icon: 'repo' | 'file-text'; label: 'subSour
 </script>
 
 <template>
-  <div class="submit-page">
+  <div v-if="me" class="submit-page">
     <h1 class="sr-only">{{ kind === 'article' ? t('newArticle') : t('newProject') }}</h1>
 
     <!-- 提交完成 -->

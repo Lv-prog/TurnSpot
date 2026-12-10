@@ -6,7 +6,7 @@ import CoverPicker from './CoverPicker.vue'
 import { importDraft } from './drafts'
 import { DESC_MAX, MAX_TAGS, TAG_OPTIONS, TITLE_MAX, stripArticle, suggestTags } from './shared'
 import TagIcon from '../TagIcon.vue'
-import { ACCOUNT } from '../../config'
+import { useAccount } from '../../composables/useAccount'
 import { PROJECTS } from '../../data/projects'
 import { newId, useSubmissions } from '../../composables/useSubmissions'
 import { useLeaveGuard } from '../../composables/useLeaveGuard'
@@ -22,7 +22,8 @@ const emit = defineEmits<{ submitted: [submission: Submission, preview: Project]
 const { t, formatCompact, lang } = useI18n()
 const { add, hasRepo } = useSubmissions()
 const { state: f, savedAt, reset } = importDraft
-const me = ACCOUNT.login
+/** 绑定的 GitHub 用户名，用于校验仓库所有者（页面仅在登录后渲染） */
+const me = useAccount().me.value?.githubLogin ?? ''
 stripArticle(f)
 
 // ---------- 仓库读取 ----------

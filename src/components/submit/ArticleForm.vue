@@ -8,7 +8,7 @@ import ProjectCover from '../ProjectCover.vue'
 import { articleDraft, postDraft } from './drafts'
 import { ARTICLE_TAG, DESC_MAX, MAX_TAGS, TAG_OPTIONS, TITLE_MAX, slugify, stripArticle } from './shared'
 import TagIcon from '../TagIcon.vue'
-import { ACCOUNT } from '../../config'
+import { useAccount } from '../../composables/useAccount'
 import { newId, useSubmissions } from '../../composables/useSubmissions'
 import { hasLocalImages } from '../../composables/useLocalImages'
 import { useLeaveGuard } from '../../composables/useLeaveGuard'
@@ -23,7 +23,8 @@ const emit = defineEmits<{ submitted: [submission: Submission, preview: Project]
 const { t } = useI18n()
 const { add } = useSubmissions()
 const { state: f, savedAt, reset } = props.standalone ? postDraft : articleDraft
-const me = ACCOUNT.login
+/** 文章作者为 TurnSpot ID（页面仅在登录后渲染） */
+const me = useAccount().id.value
 if (!props.standalone) stripArticle(f)
 
 const editor = ref<InstanceType<typeof MarkdownEditor> | null>(null)

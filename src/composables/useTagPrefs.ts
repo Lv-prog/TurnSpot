@@ -24,11 +24,17 @@ function load(): TagItem[] {
   return result
 }
 
+const tags = ref<TagItem[]>(load())
+watch(tags, (v) => writeStorage(KEY, v.map(({ id, enabled }) => ({ id, enabled }))), { deep: true })
+
+/** 注册时选择的兴趣标签：只在首页侧栏显示这些（保持原有顺序） */
+export function applyInterests(ids: string[]) {
+  if (!ids.length) return
+  const picked = new Set(ids)
+  tags.value = tags.value.map((t) => ({ ...t, enabled: t.locked || picked.has(t.id) }))
+}
+
 export function useTagPrefs() {
-  const tags = ref<TagItem[]>(load())
-
-  watch(tags, (v) => writeStorage(KEY, v.map(({ id, enabled }) => ({ id, enabled }))), { deep: true })
-
   function move(idx: number, dir: -1 | 1) {
     const to = idx + dir
     if (to < 1 || to >= tags.value.length || tags.value[idx].locked) return

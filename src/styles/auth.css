@@ -1,0 +1,109 @@
+/* =========================================================
+   登录 / 注册（随页面按需加载）—— 参照 GitHub 登录页
+   ========================================================= */
+.auth-page {
+  width: 100%; max-width: 372px; margin: 0 auto;
+  padding: 40px 16px 80px;
+  animation: fadeSlide 0.25s var(--ease);
+}
+.auth-page.is-wide { max-width: 760px; }
+
+.auth-head { text-align: center; margin-bottom: 16px; }
+.auth-logo { width: 48px; height: 48px; margin-bottom: 16px; }
+.auth-head h1 { margin: 0; font-size: 24px; font-weight: 300; letter-spacing: -0.01em; }
+.auth-head .muted { margin: 8px 0 0; font-size: 14px; }
+.auth-step { margin: 0 0 6px; font-size: 12px; color: var(--fg-muted); }
+
+.auth-box {
+  padding: 20px;
+  background: var(--bg);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.auth-box .form-group + .form-group { margin-top: 16px; }
+.auth-box .form-label { font-size: 13px; font-weight: 600; }
+.auth-box .input {
+  width: 100%; min-height: 38px; padding: 8px 11px;
+  color: var(--fg); background: var(--bg);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: inset 0 1px 2px rgba(31, 35, 40, 0.06);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.auth-box .input:focus { outline: none; border-color: var(--accent-emphasis); box-shadow: 0 0 0 3px var(--accent-subtle); }
+.auth-box .has-error .input { border-color: var(--danger); }
+.auth-box .has-error .input:focus { box-shadow: 0 0 0 3px var(--danger-subtle); }
+.auth-field-error {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 5px;
+  margin: 4px 0 0; padding: 0;
+  font-size: 12px; line-height: 1.45; color: var(--danger);
+  background: transparent; border: 0; border-radius: 0;
+  animation: authMessageIn 0.16s var(--ease) both;
+}
+.auth-field-error .ic { flex: 0 0 auto; width: 13px; height: 13px; margin: 0; }
+.auth-feedback { min-height: 0; }
+.auth-feedback:not(:empty) { margin-top: 6px; }
+.auth-feedback .note { display: flex; align-items: center; gap: 6px; }
+.auth-feedback .text-success { color: var(--success); }
+.auth-checking { color: var(--fg-muted); }
+.auth-checking .ic { width: 13px; height: 13px; }
+.auth-box .btn-block { margin-top: 20px; }
+.auth-note { margin-top: 12px; text-align: center; }
+.auth-form-error { margin-top: 16px; }
+.auth-flash { margin-bottom: 16px; padding: 12px 16px; align-items: center; }
+.auth-flash > .ic { margin-top: 0; }
+
+.auth-switch {
+  margin: 16px 0 0; padding: 16px;
+  font-size: 14px; text-align: center;
+  border: 1px solid var(--border-muted); border-radius: var(--radius);
+}
+
+.btn-block { width: 100%; height: 36px; font-size: 14px; }
+.btn-github { color: #fff; background: #24292f; border-color: rgba(31, 35, 40, 0.15); }
+.btn-github:hover:not(:disabled) { background: #32383f; text-decoration: none; }
+[data-theme="dark"] .btn-github { color: #1f2328; background: #f0f6fc; }
+[data-theme="dark"] .btn-github:hover:not(:disabled) { background: #d1d9e0; }
+.gh-mark { width: 16px; height: 16px; fill: currentColor; }
+.btn-link { font-size: 14px; color: var(--accent); }
+
+.text-success { display: flex; align-items: center; gap: 4px; color: var(--success); }
+@keyframes authMessageIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }
+
+/* 已验证的 GitHub 身份 */
+.auth-github {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 16px; padding: 10px 12px;
+  border: 1px solid var(--border-muted); border-radius: var(--radius);
+}
+.auth-github-avatar { width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border-muted); }
+.auth-github-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; line-height: 1.4; }
+.auth-github-text strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
+.auth-github .link-btn { font-size: 12px; }
+
+/* 兴趣标签 */
+.interest-panel { border: 1px solid var(--border-muted); border-radius: var(--radius); }
+.interest-group { padding: 16px; }
+.interest-group + .interest-group { border-top: 1px solid var(--border-muted); }
+.interest-group h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.interest-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.interest-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 12px;
+  font-size: 12px; font-weight: 500; color: var(--fg);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 2em;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+.interest-chip .ic { color: var(--fg-muted); }
+.interest-chip:hover:not(:disabled) { background: var(--bg-hover); }
+.interest-chip[aria-pressed="true"] { color: var(--accent); background: var(--accent-subtle); border-color: var(--accent-emphasis); }
+.interest-chip[aria-pressed="true"] .ic { color: var(--accent); }
+.interest-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.interest-actions {
+  position: sticky; bottom: 0;
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px 16px;
+  margin-top: 16px; padding: 12px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--border-muted);
+}
+.interest-actions > .note { margin-right: auto; }

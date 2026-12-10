@@ -4,7 +4,7 @@ import AppIcon from './AppIcon.vue'
 import ProjectCover from './ProjectCover.vue'
 import { useI18n } from '../i18n'
 import { daysAgoStr } from '../utils/date'
-import { projectHref } from '../composables/useRoute'
+import { projectHref, userHref } from '../composables/useRoute'
 import type { Project, RankKey } from '../types'
 
 const props = defineProps<{
@@ -89,7 +89,7 @@ function onStar() {
 
       <div class="card-meta">
         <div class="meta-left">
-          <a href="#" class="meta-item meta-user" @click.prevent>@{{ project.owner }}</a>
+          <a :href="userHref(project.owner)" class="meta-item meta-user">@{{ project.owner }}</a>
           <span v-if="project.language.name" class="meta-item">
             <span class="lang-dot" :style="{ background: project.language.color }" />{{ project.language.name }}
           </span>

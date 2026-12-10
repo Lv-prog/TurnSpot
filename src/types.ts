@@ -16,7 +16,7 @@ export type IconName =
   | 'link-2' | 'heading' | 'quote' | 'image' | 'x' | 'columns' | 'list-ordered' | 'list-checks' | 'info'
   | 'globe' | 'plug' | 'package' | 'cloud' | 'home' | 'network' | 'test-tube' | 'book-open' | 'palette'
   | 'film' | 'music' | 'wifi' | 'bot' | 'wallet' | 'graduation-cap' | 'flask' | 'smartphone'
-  | 'brand-apple' | 'brand-android' | 'brand-windows' | 'brand-linux' | 'brand-wechat' | 'puzzle'
+  | 'brand-apple' | 'brand-android' | 'brand-windows' | 'brand-linux' | 'brand-wechat' | 'puzzle' | 'mail'
 
 /** 标签分组：领域 / 平台 / 语言 / 内容 */
 export type TagGroup = 'topic' | 'platform' | 'language' | 'content'
@@ -63,6 +63,15 @@ export interface Author {
   name: string
   bio: string
   followers: number
+  /** 关注的用户 handle */
+  following: string[]
+  location?: string
+  website?: string
+  /** 社交账号链接（最多 4 个） */
+  socials?: string[]
+  /** 公开邮箱 */
+  email?: string
+  avatarUrl?: string | null
 }
 
 export interface CommentItem {

@@ -291,19 +291,6 @@ button.side-heading:hover .ic { transform: rotate(45deg); }
 
 /* ---------- 提交完成 ---------- */
 .submit-done { display: flex; flex-direction: column; gap: 20px; outline: none; }
-.flash {
-  display: flex; align-items: flex-start; gap: 12px;
-  padding: 16px; font-size: 14px;
-  border: 1px solid; border-radius: var(--radius);
-}
-.flash > .ic { margin-top: 2px; flex-shrink: 0; }
-.flash p { margin: 4px 0 0; color: var(--fg-muted); }
-.flash-success {
-  color: var(--fg);
-  background: color-mix(in srgb, var(--success-emphasis) 10%, var(--bg));
-  border-color: color-mix(in srgb, var(--success-emphasis) 40%, transparent);
-}
-.flash-success > .ic { color: var(--success); }
 .submit-done-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- 我的投稿 ---------- */

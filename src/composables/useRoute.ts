@@ -1,32 +1,78 @@
-import { readonly, ref } from 'vue'
+import { computed, ref } from 'vue'
 
-/** 极简 hash 路由：`#/` 首页，`#/p/:id` 详情页，`#/new/project|article` 新建。无需引入路由库，且兼容 base: './' 的静态部署 */
+/**
+ * 极简 hash 路由：`#/` 首页，`#/p/:id` 详情页，`#/new/project|article` 新建，`#/u/:handle[/tab]` 个人主页，
+ * `#/settings/:section` 设置，`#/login`、`#/signup[/interests]` 登录注册；`?` 之后为查询参数。
+ * 无需引入路由库，且兼容 base: './' 的静态部署
+ */
 export type NewKind = 'project' | 'article'
-export type Route = { name: 'home' } | { name: 'project'; id: number } | { name: 'new'; kind: NewKind }
+/** followers / following 不是顶栏标签，由侧栏计数进入（同 GitHub） */
+export type ProfileTab = 'overview' | 'projects' | 'articles' | 'followers' | 'following'
+export type SettingsSection = 'profile' | 'account'
+export type SignupStep = 'form' | 'interests'
+export type Route =
+  | { name: 'home' }
+  | { name: 'project'; id: number }
+  | { name: 'new'; kind: NewKind }
+  | { name: 'user'; handle: string; tab: ProfileTab }
+  | { name: 'settings'; section: SettingsSection }
+  | { name: 'login' }
+  | { name: 'signup'; step: SignupStep }
 
-function parse(hash: string): Route {
+function parse(path: string): Route {
   // `#/submit` 为旧地址，保留兼容
-  if (/^#\/submit\/?$/.test(hash)) return { name: 'new', kind: 'project' }
-  const n = /^#\/new\/(project|article)\/?$/.exec(hash)
+  if (/^#\/submit\/?$/.test(path)) return { name: 'new', kind: 'project' }
+  const n = /^#\/new\/(project|article)\/?$/.exec(path)
   if (n) return { name: 'new', kind: n[1] as NewKind }
-  const m = /^#\/p\/(\d+)\/?$/.exec(hash)
+  if (/^#\/login\/?$/.test(path)) return { name: 'login' }
+  const su = /^#\/signup(?:\/(interests))?\/?$/.exec(path)
+  if (su) return { name: 'signup', step: su[1] ? 'interests' : 'form' }
+  const st = /^#\/settings(?:\/(profile|account))?\/?$/.exec(path)
+  if (st) return { name: 'settings', section: (st[1] as SettingsSection | undefined) ?? 'profile' }
+  const u = /^#\/u\/([\w.-]+)(?:\/(projects|articles|followers|following))?\/?$/.exec(path)
+  if (u) return { name: 'user', handle: u[1], tab: (u[2] as ProfileTab | undefined) ?? 'overview' }
+  const m = /^#\/p\/(\d+)\/?$/.exec(path)
   return m ? { name: 'project', id: Number(m[1]) } : { name: 'home' }
 }
 
-const route = ref<Route>(parse(location.hash))
-window.addEventListener('hashchange', () => (route.value = parse(location.hash)))
+const hash = ref(location.hash)
+window.addEventListener('hashchange', () => (hash.value = location.hash))
 // 由应用自行管理滚动位置（返回首页时恢复列表位置）
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+
+const split = computed(() => {
+  const i = hash.value.indexOf('?')
+  return i < 0 ? { path: hash.value, query: '' } : { path: hash.value.slice(0, i), query: hash.value.slice(i + 1) }
+})
+const route = computed(() => parse(split.value.path))
+const query = computed(() => new URLSearchParams(split.value.query))
 
 export const projectHref = (id: number) => `#/p/${id}`
 export const HOME_HREF = '#/'
 export const newHref = (kind: NewKind) => `#/new/${kind}`
+export const userHref = (handle: string, tab: ProfileTab = 'overview') =>
+  tab === 'overview' ? `#/u/${handle}` : `#/u/${handle}/${tab}`
+export const settingsHref = (section: SettingsSection = 'profile') => `#/settings/${section}`
+/** 登录后跳回 `next`（站内 hash 地址） */
+export const loginHref = (next?: string) => (next && next !== '#/' ? `#/login?next=${encodeURIComponent(next)}` : '#/login')
+export const SIGNUP_HREF = '#/signup'
+
+/** 只接受站内 hash 地址，避免被构造成跳转到站外 */
+export const safeNext = (next: string | null | undefined) => (next && /^#\/[^#\s]*$/.test(next) && !next.startsWith('#//') ? next : '#/')
 
 export function useRoute() {
   return {
-    route: readonly(route),
-    navigate: (hash: string) => {
-      if (location.hash !== hash) location.hash = hash
+    route,
+    query,
+    /** 不含查询参数的当前地址 */
+    path: computed(() => split.value.path || '#/'),
+    navigate: (to: string) => {
+      if (location.hash !== to) location.hash = to
+    },
+    /** 替换当前历史记录（用于清除一次性的提示参数） */
+    replace: (to: string) => {
+      history.replaceState(history.state, '', to)
+      hash.value = location.hash
     },
   }
 }

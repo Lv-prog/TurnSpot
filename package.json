@@ -6,6 +6,7 @@
   "description": "TurnSpot · 启源社区 — GitHub 配色风格的开源项目展示社区",
   "scripts": {
     "dev": "vite",
+    "dev:all": "npm --prefix server run dev & vite; wait",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc -b"

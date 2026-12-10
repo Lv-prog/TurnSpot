@@ -55,6 +55,7 @@
       <symbol id="i-loader" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></symbol>
       <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
       <symbol id="i-bold" viewBox="0 0 24 24"><path d="M14 12a4 4 0 0 0 0-8H6v8M6 12h9a4 4 0 0 1 0 8H6z"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></symbol>
       <symbol id="i-link-2" viewBox="0 0 24 24"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3M8 12h8"/></symbol>
       <symbol id="i-heading" viewBox="0 0 24 24"><path d="M6 12h12M6 4h2v16H6zM16 4h2v16h-2z"/></symbol>
       <symbol id="i-quote" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .757-2 2v7c0 1.25.757 2 2 2h3c-1 2.5-3 4-5 4zm14 0c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .757-2 2v7c0 1.25.757 2 2 2h3c-1 2.5-3 4-5 4z"/></symbol>

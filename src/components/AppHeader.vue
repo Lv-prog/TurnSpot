@@ -7,8 +7,8 @@ import { useTheme } from '../composables/useTheme'
 import { useDropdown } from '../composables/useDropdown'
 import CreateMenu from './header/CreateMenu.vue'
 import InboxMenu from './header/InboxMenu.vue'
-import { HOME_HREF } from '../composables/useRoute'
-import { ACCOUNT } from '../config'
+import { HOME_HREF, SIGNUP_HREF, loginHref, settingsHref, useRoute, userHref } from '../composables/useRoute'
+import { useAccount } from '../composables/useAccount'
 import type { IconName, Lang, ThemeMode } from '../types'
 
 defineProps<{ query: string }>()
@@ -16,6 +16,19 @@ defineEmits<{ openSearch: [] }>()
 
 const { lang, t } = useI18n()
 const { mode, cycle } = useTheme()
+const { id: me, self, ready, logout } = useAccount()
+const { route, navigate } = useRoute()
+/** 登录后回到当前页面（登录/注册页本身除外） */
+const loginLink = computed(() => {
+  const name = route.value.name
+  return loginHref(name === 'login' || name === 'signup' ? undefined : location.hash)
+})
+
+async function signOut() {
+  userMenu.close()
+  await logout()
+  navigate(HOME_HREF)
+}
 
 const langRoot = ref<HTMLElement | null>(null)
 const userRoot = ref<HTMLElement | null>(null)
@@ -109,6 +122,12 @@ function toggleUser() {
           <AppIcon :key="themeAnimKey" :name="themeIcon[mode]" :class="{ 'icon-pop': themeAnimKey > 0 }" />
         </button>
 
+        <template v-if="!ready" />
+        <template v-else-if="!self">
+          <a :href="loginLink" class="btn">{{ t('signIn') }}</a>
+          <a :href="SIGNUP_HREF" class="btn btn-primary">{{ t('signUp') }}</a>
+        </template>
+        <template v-else>
         <CreateMenu />
         <InboxMenu />
 
@@ -118,25 +137,27 @@ function toggleUser() {
             class="avatar"
             aria-haspopup="menu"
             :aria-expanded="userMenu.open.value"
-            :aria-label="ACCOUNT.login"
+            :aria-label="me"
             @click="toggleUser"
           >
-            {{ ACCOUNT.login.slice(0, 2).toUpperCase() }}
+            <img v-if="self.avatarUrl" :src="self.avatarUrl" alt="" class="avatar-img" />
+            <template v-else>{{ me.slice(0, 2).toUpperCase() }}</template>
           </button>
           <Transition name="dropdown">
             <div v-if="userMenu.open.value" class="dropdown dropdown-user" role="menu">
               <div class="dropdown-head">
-                <strong>{{ ACCOUNT.login }}</strong>
-                <span class="mono muted">Queue #04 · Active</span>
+                <strong>{{ me }}</strong>
+                <span v-if="self.name !== me" class="muted">{{ self.name }}</span>
               </div>
-              <a href="#" role="menuitem" class="dropdown-item"><AppIcon name="user" size="sm" class="muted" />{{ t('profile') }}</a>
-              <a href="#" role="menuitem" class="dropdown-item"><AppIcon name="repo" size="sm" class="muted" />{{ t('myProjects') }}</a>
-              <a href="#" role="menuitem" class="dropdown-item"><AppIcon name="settings" size="sm" class="muted" />{{ t('settings') }}</a>
+              <a :href="userHref(me)" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="user" size="sm" class="muted" />{{ t('profile') }}</a>
+              <a :href="userHref(me, 'projects')" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="repo" size="sm" class="muted" />{{ t('myProjects') }}</a>
+              <a :href="settingsHref()" role="menuitem" class="dropdown-item" @click="userMenu.close()"><AppIcon name="settings" size="sm" class="muted" />{{ t('settings') }}</a>
               <div class="dropdown-divider" />
-              <a href="#" role="menuitem" class="dropdown-item danger"><AppIcon name="log-out" size="sm" />{{ t('logout') }}</a>
+              <button type="button" role="menuitem" class="dropdown-item danger" @click="signOut"><AppIcon name="log-out" size="sm" />{{ t('logout') }}</button>
             </div>
           </Transition>
         </div>
+        </template>
       </div>
     </div>
   </header>

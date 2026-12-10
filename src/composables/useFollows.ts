@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { readonly, ref } from 'vue'
 import { readStorage, writeStorage } from '../utils/storage'
 
 /** 关注的作者（本地持久化） */
@@ -12,5 +12,5 @@ function toggleFollow(handle: string) {
 }
 
 export function useFollows() {
-  return { isFollowing: (handle: string) => following.value.has(handle), toggleFollow }
+  return { following: readonly(following), isFollowing: (handle: string) => following.value.has(handle), toggleFollow }
 }

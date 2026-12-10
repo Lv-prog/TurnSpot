@@ -9,7 +9,7 @@ import { PROJECTS } from '../data/projects'
 import { getAuthor } from '../data/authors'
 import { loadArticle } from '../data/articles'
 import { HOME_HREF } from '../composables/useRoute'
-import { ACCOUNT } from '../config'
+import { useAccount } from '../composables/useAccount'
 import { useStars } from '../composables/useStars'
 import { useI18n } from '../i18n'
 import { daysAgoStr } from '../utils/date'
@@ -23,7 +23,7 @@ const CommentSection = defineAsyncComponent(() => import('../components/CommentS
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ pickTag: [tag: string]; search: [query: string] }>()
 
-const CURRENT_USER = ACCOUNT.login
+const { id: CURRENT_USER } = useAccount()
 const { t, formatCompact } = useI18n()
 const { isStarred, toggleStar } = useStars()
 

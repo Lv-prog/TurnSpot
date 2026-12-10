@@ -8,6 +8,7 @@ import DateRangeBar from './components/DateRangeBar.vue'
 import ProjectCard from './components/ProjectCard.vue'
 import SearchDialog from './components/SearchDialog.vue'
 import { PROJECTS } from './data/projects'
+import { useAccount } from './composables/useAccount'
 import { ALL_TAG } from './data/tags'
 import { useI18n } from './i18n'
 import { useTagPrefs } from './composables/useTagPrefs'
@@ -20,9 +21,13 @@ import type { Project, RankKey } from './types'
 // 页面懒加载
 const ArticlePage = defineAsyncComponent(() => import('./views/ArticlePage.vue'))
 const SubmitPage  = defineAsyncComponent(() => import('./views/SubmitPage.vue'))
+const ProfilePage = defineAsyncComponent(() => import('./views/ProfilePage.vue'))
+const SettingsPage = defineAsyncComponent(() => import('./views/SettingsPage.vue'))
+const LoginPage   = defineAsyncComponent(() => import('./views/LoginPage.vue'))
+const SignupPage  = defineAsyncComponent(() => import('./views/SignupPage.vue'))
 
 const { t } = useI18n()
-const { route, navigate } = useRoute()
+const { route, query: routeQuery, path: routePath, navigate, replace } = useRoute()
 const { tags, move, toggle, reset: resetTags } = useTagPrefs()
 
 // ---------- 筛选状态（日期默认今天 → 今天） ----------
@@ -64,16 +69,38 @@ const isHome    = computed(() => route.value.name === 'home')
 const newKind   = computed(() => (route.value.name === 'new' ? route.value.kind : null))
 const isSubmit  = computed(() => newKind.value !== null)
 const articleId = computed(() => (route.value.name === 'project' ? route.value.id : 0))
+const profile   = computed(() => (route.value.name === 'user' ? route.value : null))
+const settings  = computed(() => (route.value.name === 'settings' ? route.value.section : null))
+const isLogin   = computed(() => route.value.name === 'login')
+const signupStep = computed(() => (route.value.name === 'signup' ? route.value.step : null))
+const { authorOf } = useAccount()
+
+// ---------- 一次性提示（注册完成等）：显示后从地址栏移除参数 ----------
+const NOTICES = { welcome: 'noticeWelcome', already_registered: 'noticeAlreadyRegistered' } as const
+const notice = ref<(typeof NOTICES)[keyof typeof NOTICES] | null>(null)
+watch(
+  routeQuery,
+  (q) => {
+    const code = q.get('notice')
+    if (!code || !isHome.value) return
+    if (code in NOTICES) notice.value = NOTICES[code as keyof typeof NOTICES]
+    replace(routePath.value)
+  },
+  { immediate: true },
+)
+
+// 页面切换时置顶；个人主页内切换标签不算换页
+const pageKey = computed(() => {
+  const r = route.value
+  return r.name === 'project' ? `p:${r.id}` : r.name === 'new' ? `n:${r.kind}` : r.name === 'user' ? `u:${r.handle}` : r.name === 'settings' ? `s:${r.section}` : r.name === 'login' || r.name === 'signup' ? r.name : 'home'
+})
 let homeScrollY = 0
 let scrollTopOnHome = false
-watch([isHome, newKind], async ([home], [wasHome]) => {
-  if (wasHome) homeScrollY = window.scrollY
+watch(pageKey, async (key, prev) => {
+  if (prev === 'home') homeScrollY = window.scrollY
   await nextTick()
-  window.scrollTo({ top: home ? (scrollTopOnHome ? 0 : homeScrollY) : 0 })
+  window.scrollTo({ top: key === 'home' ? (scrollTopOnHome ? 0 : homeScrollY) : 0 })
   scrollTopOnHome = false
-})
-watch(articleId, (id, prev) => {
-  if (id && prev) window.scrollTo({ top: 0 })
 })
 
 /** 从文章页带着筛选条件回到列表 */
@@ -84,11 +111,20 @@ function goHomeTop() {
 }
 
 watch(
-  [articleId, newKind, () => t('brandSub')],
-  ([id, kind]) => {
+  [articleId, newKind, () => profile.value?.handle, settings, isLogin, signupStep, () => t('brandSub')],
+  ([id, kind, handle, section, login, signup]) => {
     const p = id ? PROJECTS.find((x) => x.id === id) : undefined
+    const name = handle ? authorOf(handle).name : ''
     document.title = p
       ? `${p.title} · ${p.owner}/${p.name} · TurnSpot`
+      : handle
+        ? `${name === handle ? handle : `${handle} (${name})`} · TurnSpot`
+      : section
+        ? `${t('settings')} · TurnSpot`
+      : login
+        ? `${t('signInTitle')} · TurnSpot`
+      : signup
+        ? `${t('signupTitle')} · TurnSpot`
       : kind
         ? `${kind === 'article' ? t('newArticle') : t('newProject')} · TurnSpot`
         : `TurnSpot · ${t('brandSub')}`
@@ -175,6 +211,22 @@ const year = new Date().getFullYear()
     <SubmitPage :key="newKind!" :kind="newKind!" />
   </main>
 
+  <main v-else-if="settings">
+    <SettingsPage :section="settings" />
+  </main>
+
+  <main v-else-if="isLogin">
+    <LoginPage />
+  </main>
+
+  <main v-else-if="signupStep">
+    <SignupPage :key="signupStep" :step="signupStep" />
+  </main>
+
+  <main v-else-if="profile">
+    <ProfilePage :key="profile.handle" :handle="profile.handle" :tab="profile.tab" @pick-tag="pickTag" />
+  </main>
+
   <main v-else-if="!isHome" class="article-main-wrap">
     <ArticlePage :key="articleId" :id="articleId" @pick-tag="pickTag" @search="applySearch" />
   </main>
@@ -195,6 +247,11 @@ const year = new Date().getFullYear()
     />
 
     <div class="content">
+      <div v-if="notice" class="flash flash-success home-flash" role="status">
+        <AppIcon name="check-circle" size="sm" />
+        <span class="grow">{{ t(notice) }}</span>
+        <button type="button" class="flash-close" :aria-label="t('close')" @click="notice = null"><AppIcon name="x" size="sm" /></button>
+      </div>
       <DateRangeBar v-model:start="startDate" v-model:end="endDate" :today="today" :rank-active="rank !== null" />
 
       <div class="result-summary">
